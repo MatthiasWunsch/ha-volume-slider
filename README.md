@@ -4,6 +4,8 @@ A large volume slider for one Home Assistant media player.
 
 - Fills whatever space it gets: 6 rows tall by default in a sections view, resizable.
   Tall cards get a vertical slider, wide ones a horizontal one (or set `orientation`).
+  The horizontal slider is the whole card, with icon, name, state and value inside it,
+  so it fits in a single row.
 - Uses the theme's colors: HA's media player state colors when active
   (`--state-media_player-<state>-color` → `--state-media_player-active-color` →
   `--state-active-color` → `--primary-color`), the inactive color when off.
@@ -11,7 +13,7 @@ A large volume slider for one Home Assistant media player.
 - `max` caps the slider: with `max: 50` a full slider is 50 % volume.
 - Sets the volume while you drag, once you've paused for 0.8 s (`debounce`).
 - Shows the entity's name (or `name`) and the volume in %.
-- Click the name to open the more-info dialog. Keyboard: arrow keys, Page Up/Down, Home/End.
+- Click the icon (or, on the vertical slider, the name) to open the more-info dialog. Keyboard: arrow keys, Page Up/Down, Home/End.
 
 ![Preview](docs/preview.png)
 

@@ -41,6 +41,8 @@
   .grid { display: grid; grid-template-columns: repeat(12, 40px); grid-auto-rows: 56px; gap: 8px; }
   .grid > * { grid-column: span 3; grid-row: span 6; }
   .grid > .wide { grid-column: span 12; grid-row: span 2; }
+  .grid > .row1 { grid-column: span 12; grid-row: span 1; }
+  .grid > .half { grid-column: span 6; grid-row: span 1; }
   #log { font: 12px monospace; color: var(--secondary-text-color); margin-top: 16px; white-space: pre; }
 </style>
 </head>
@@ -83,7 +85,10 @@
     { entity: "media_player.kitchen" },
     { entity: "media_player.office", name: "Desk speakers", color: "red" },
     { entity: "media_player.garage" },
-    { entity: "media_player.living_room", name: "Living room (horizontal)", max: 50, _class: "wide" },
+    { entity: "media_player.living_room", name: "Living room (2 rows)", max: 50, _class: "wide" },
+    { entity: "media_player.living_room", name: "Living room (1 row)", max: 50, _class: "row1" },
+    { entity: "media_player.office", name: "Desk speakers", color: "red", _class: "half" },
+    { entity: "media_player.kitchen", _class: "half" },
   ];
   const grid = document.getElementById("grid");
   for (const { _class, ...config } of configs) {

@@ -156,16 +156,6 @@ const STYLE = `
     justify-content: space-between;
     gap: 8px;
   }
-  .horizontal .top {
-    display: contents;
-  }
-  .horizontal .header {
-    flex-direction: row;
-  }
-  .horizontal .header .icon { order: 0; }
-  .horizontal .header .text { order: 1; }
-  .horizontal .header .value { order: 2; }
-
   .slider {
     position: relative;
     flex: 1;
@@ -177,11 +167,6 @@ const STYLE = `
     touch-action: none;
     -webkit-tap-highlight-color: transparent;
     user-select: none;
-  }
-  .horizontal .slider {
-    flex: 1 1 auto;
-    max-height: 48px;
-    touch-action: pan-y;
   }
   .slider:focus-visible {
     box-shadow: 0 0 0 2px var(--vs-color);
@@ -204,10 +189,6 @@ const STYLE = `
     left: 0; right: 0; bottom: 0;
     height: calc(var(--vs-pct) * 1%);
   }
-  .horizontal .slider .fill {
-    top: 0; bottom: 0; left: 0;
-    width: calc(var(--vs-pct) * 1%);
-  }
   /* Small handle bar at the edge of the fill, as on HA's own sliders. */
   .slider .handle {
     position: absolute;
@@ -228,13 +209,58 @@ const STYLE = `
     transform: translate(-50%, 50%);
     bottom: clamp(8px, calc(var(--vs-pct) * 1% - 8px), calc(100% - 8px));
   }
+  /* Wide card: the whole card is the slider; icon, name, state and value sit inside it
+     (like a big slider). A lighter fill keeps the text readable. */
+  .horizontal.container {
+    position: relative;
+    padding: 0;
+  }
+  .horizontal .slider {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+    border-radius: var(--ha-card-border-radius, 12px);
+    touch-action: pan-y;
+  }
+  .horizontal .slider:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--vs-color);
+  }
+  .horizontal .slider .bg {
+    opacity: 0.12;
+  }
+  .horizontal .slider .fill {
+    top: 0; bottom: 0; left: 0;
+    width: calc(var(--vs-pct) * 1%);
+    opacity: 0.45;
+  }
   .horizontal .slider .handle {
     top: 50%;
-    height: 24px;
-    max-height: 50%;
+    height: 50%;
+    max-height: 32px;
     width: 4px;
+    background: var(--vs-color);
+    opacity: 1;
     transform: translate(-50%, -50%);
-    left: clamp(8px, calc(var(--vs-pct) * 1% - 8px), calc(100% - 8px));
+    left: clamp(6px, calc(var(--vs-pct) * 1% - 6px), calc(100% - 6px));
+  }
+  .horizontal .header {
+    position: relative;
+    z-index: 1;
+    flex-direction: row;
+    height: 100%;
+    padding: 0 16px 0 12px;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .horizontal .top {
+    display: contents;
+  }
+  .horizontal .header .icon { order: 0; pointer-events: auto; cursor: pointer; }
+  .horizontal .header .text { order: 1; }
+  .horizontal .header .value { order: 2; }
+  .horizontal .icon::before {
+    background: var(--card-background-color, #fff);
+    opacity: 0.7;
   }
   .disabled .slider {
     cursor: not-allowed;
@@ -359,8 +385,9 @@ class VolumeSliderCard extends HTMLElement {
   }
 
   // Sections view: default 6 rows tall, a quarter of the section wide; resizable.
+  // Wide and short (e.g. 1 row, full width) turns into the horizontal slider.
   getGridOptions() {
-    return { rows: 6, columns: 3, min_rows: 2, min_columns: 3 };
+    return { rows: 6, columns: 3, min_rows: 1, min_columns: 3 };
   }
 
   // Masonry view.
