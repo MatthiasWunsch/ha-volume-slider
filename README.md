@@ -22,9 +22,9 @@ Interaction:
 - Drag or tap anywhere on the card to set the volume. A tap sends at once; a drag sends
   whenever you pause for the debounce time (100 ms, or 300 ms when turning up fast).
   "Up" means above the player's current volume; speed is measured over the last 0.3 s.
-- While you drag, a glowing marker and the (enlarged) number follow your finger, while the
-  fill keeps showing the player's actual volume and glides over once it's sent, so you see
-  the debounce. The Companion App ticks at every tenth of the slider and at both ends.
+- While you drag, a glowing marker and the (enlarged) number follow your finger. The fill
+  starts creeping toward the marker right away (it's responding) and catches up fast once
+  the volume is sent, so you see the debounce. The Companion App ticks at every tenth of the slider and at both ends.
 - After you let go, the marker breathes until the player confirms the new volume.
   Volume changes from elsewhere count to the new number.
 - The icon shows the level (low/medium/high, muted). Tap it to mute or unmute,

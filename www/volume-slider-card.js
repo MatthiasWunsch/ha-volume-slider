@@ -34,6 +34,12 @@ const DEBOUNCE_QUICK = 100; // ms: volume down, or volume up at ≤ FAST_UP_SPEE
 const DEBOUNCE_FAST_UP = 300; // ms: volume up faster than FAST_UP_SPEED
 const FAST_UP_SPEED = 2; // % volume per second
 const SPEED_WINDOW = 300; // ms of recent movement the speed is measured over
+
+// Fill animation: it eases toward its target at a rate per second (exponential approach).
+// While the debounce runs it creeps toward the marker (it's responding), once the volume
+// is sent it catches up fast.
+const FILL_RATE_CREEP = 0.9; // ~9 % of the gap in 100 ms, ~24 % in 300 ms
+const FILL_RATE_FAST = 14; // ~75 % of the gap in 100 ms
 const PENDING_TIMEOUT = 3000; // ms we keep showing our value while HA catches up
 const HOLD_TIME = 500; // ms on the icon that opens more-info
 const STEP = 1; // % volume per keyboard step and drag snap
@@ -113,8 +119,8 @@ const STYLE = `
   .fill {
     position: absolute;
     background: color-mix(in srgb, var(--vs-color) var(--vs-fill-alpha), transparent);
-    transition: width var(--vs-dur) var(--vs-ease), height var(--vs-dur) var(--vs-ease),
-      background-color var(--vs-dur) var(--vs-ease);
+    /* Position is animated in JS (_animateFill): slow creep during the debounce, fast after. */
+    transition: background-color var(--vs-dur) var(--vs-ease);
     pointer-events: none;
   }
   .horizontal .fill {
@@ -567,10 +573,12 @@ class VolumeSliderCard extends HTMLElement {
 
     container.classList.toggle("pending", this._localValue !== null && !this._dragging);
 
-    // Fill: what the player reports. Edge and number: what the user is choosing.
+    // Fill: heads for the chosen value (creeping during the debounce, fast once sent),
+    // otherwise shows what the player reports. Edge and number: what the user is choosing.
     const haVol = this._haVolume(stateObj);
-    const fillVol = haVol ?? volume ?? 0;
-    slider.style.setProperty("--vs-fill-pct", clamp((fillVol / max) * 100, 0, 100));
+    const fillTarget = this._localValue ?? haVol ?? volume ?? 0;
+    this._fillTarget = clamp((fillTarget / max) * 100, 0, 100);
+    this._animateFill();
 
     if (volume === null || volume === undefined) {
       slider.style.setProperty("--vs-pct", 0);
@@ -597,6 +605,22 @@ class VolumeSliderCard extends HTMLElement {
     else if (volume < 67) icon = "mdi:volume-medium";
     iconEl.icon = icon;
     iconEl.setAttribute("icon", icon);
+  }
+
+  _animateFill() {
+    if (this._fillFrame) return;
+    let last = performance.now();
+    const step = (now) => {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      if (this._fillPos === undefined) this._fillPos = this._fillTarget;
+      const rate = this._sendTimer ? FILL_RATE_CREEP : FILL_RATE_FAST;
+      const gap = this._fillTarget - this._fillPos;
+      this._fillPos = Math.abs(gap) < 0.05 ? this._fillTarget : this._fillPos + gap * (1 - Math.exp(-rate * dt));
+      this._els.slider.style.setProperty("--vs-fill-pct", this._fillPos.toFixed(2));
+      this._fillFrame = this._fillPos === this._fillTarget ? null : requestAnimationFrame(step);
+    };
+    this._fillFrame = requestAnimationFrame(step);
   }
 
   _setShownValue(target, animate = false) {
