@@ -1,34 +1,48 @@
 # Volume Slider Card
 
-A large volume slider for one Home Assistant media player.
+A volume slider for one Home Assistant media player.
 
-- Fills whatever space it gets: 6 rows tall by default in a sections view, resizable.
-  Tall cards get a vertical slider, wide ones a horizontal one (or set `orientation`).
-  The horizontal slider is the whole card, with icon, name, state and value inside it,
-  so it fits in a single row.
-- Uses the theme's colors: HA's media player state colors when active
-  (`--state-media_player-<state>-color` → `--state-media_player-active-color` →
-  `--state-active-color` → `--primary-color`), the inactive color when off.
-- Active / inactive: `off` and `standby` dim the card; `unavailable` and `unknown` also lock the slider.
+- The whole card is the slider; icon, name, state and value sit inside it.
+  Horizontal and 1 row × 6 columns by default in a sections view, resizable.
+  `orientation: vertical` (6 rows × 3 columns by default) or `auto` (by card shape) also work.
+- Theme colors: active uses the theme's slider color (`--slider-color`, HA default: primary),
+  inactive uses the theme's inactive colors (`--state-inactive-color`, `--state-icon-color`).
+  Radius, icon chip, number weight and press animation follow the theme too
+  (Refine's `--rf-*` tokens when present).
+- Active / inactive: `active_states` picks the player states that count as active
+  (default: playing, paused, buffering, on); all others are inactive.
+  `unavailable` and `unknown` also lock the slider.
 - `max` caps the slider: with `max: 50` a full slider is 50 % volume.
-- Sets the volume while you drag, once you've paused for 0.8 s (`debounce`).
+- Sets the volume while you drag, 0.8 s after the last change (fixed).
 - Shows the entity's name (or `name`) and the volume in %.
-- Click the icon (or, on the vertical slider, the name) to open the more-info dialog. Keyboard: arrow keys, Page Up/Down, Home/End.
 
-![Preview](docs/preview.png)
+Interaction:
+- Drag or tap anywhere on the card to set the volume. While you drag, the fill deepens,
+  a glowing edge follows your finger, the number grows, and the card gives way slightly.
+  The Companion App ticks at every tenth of the slider and at both ends.
+- After you let go, the edge breathes until the player confirms the new volume.
+  Volume changes from elsewhere count to the new number.
+- The icon shows the level (low/medium/high, muted). Tap it to mute or unmute,
+  hold it to open the more-info dialog.
+- Keyboard: arrow keys, Page Up/Down, Home/End.
+
+![Preview in Refine Atelier](docs/preview.png)
 
 ## Configuration
 
 ```yaml
 type: custom:volume-slider-card
 entity: media_player.living_room
-name: Living room      # optional, default: the entity's name
-max: 50                # optional, 1–100, default 100
-step: 1                # optional, % volume per step, default 1
-debounce: 800          # optional, ms, default 800
-orientation: auto      # optional: auto | vertical | horizontal
-color: primary         # optional: theme color name (primary, red, …) or any CSS color
+name: Living room        # optional, default: the entity's name
+max: 50                  # optional, 1–100, default 100
+active_states:           # optional, default: playing, paused, buffering, on
+  - playing
+  - paused
+orientation: horizontal  # optional: horizontal | vertical | auto
+color: primary           # optional: theme color name or any CSS color for the active state
 ```
+
+All options are also in the visual editor.
 
 The value shown is the player's real volume. If it's above `max` (set elsewhere),
 the slider shows full and the number shows the real value.
@@ -42,7 +56,7 @@ the slider shows full and the number shows the real value.
 ## Preview
 ```bash
 python3 -m http.server 8000
-# http://localhost:8000/dev/preview.html   (…?theme=dark for dark)
+# http://localhost:8000/dev/preview.html   (?theme=atelier or ?theme=atelier-day for Refine Atelier)
 ```
 Service calls are logged below the cards.
 
