@@ -32,7 +32,7 @@ const VERSION = "2.0.0";
 // turning down, or up slowly, sends quickly; turning up fast waits a bit longer.
 const DEBOUNCE_QUICK = 100; // ms: volume down, or volume up at ≤ FAST_UP_SPEED
 const DEBOUNCE_FAST_UP = 300; // ms: volume up faster than FAST_UP_SPEED
-const FAST_UP_SPEED = 2; // % volume per second
+const FAST_UP_SPEED = 4; // % volume per second
 const SPEED_WINDOW = 300; // ms of recent movement the speed is measured over
 
 // Fill animation: it eases toward its target at a rate per second (exponential approach).

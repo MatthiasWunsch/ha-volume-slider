@@ -14,7 +14,7 @@ A volume slider for one Home Assistant media player.
   `unavailable` and `unknown` also lock the slider.
 - `max` caps the slider: with `max: 50` a full slider is 50 % volume.
 - Sets the volume while you drag, debounced by direction and speed (fixed):
-  100 ms when turning down or turning up slowly (≤ 2 % volume per second),
+  100 ms when turning down or turning up slowly (≤ 4 % volume per second),
   300 ms when turning up faster. A tap sets it at once.
 - Shows the entity's name (or `name`) and the volume in %.
 
