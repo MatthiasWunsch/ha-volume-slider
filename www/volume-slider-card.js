@@ -4,7 +4,8 @@
  * A volume slider for one media player. The whole card is the slider: icon, name, state
  * and value sit inside it. Horizontal, 1 row × 6 columns by default; resizable, also
  * vertical. Colors come from the theme (its slider color when active, its inactive color
- * otherwise). Sets the volume while you drag, 0.4 s after the last change; a tap sets it at once.
+ * otherwise). Sets the volume while you drag (debounced: 100 ms down or slowly up, 300 ms
+ * fast up); a tap sets it at once.
  * While you drag, a marker follows your finger and the fill shows the player's actual volume.
  *
  *   type: custom:volume-slider-card
@@ -27,7 +28,12 @@
 
 const VERSION = "2.0.0";
 
-const DEBOUNCE = 400; // ms of quiet during a drag before the volume is sent (a tap sends at once)
+// Debounce during a drag (a tap sends at once), by direction and speed of the change:
+// turning down, or up slowly, sends quickly; turning up fast waits a bit longer.
+const DEBOUNCE_QUICK = 100; // ms: volume down, or volume up at ≤ FAST_UP_SPEED
+const DEBOUNCE_FAST_UP = 300; // ms: volume up faster than FAST_UP_SPEED
+const FAST_UP_SPEED = 2; // % volume per second
+const SPEED_WINDOW = 300; // ms of recent movement the speed is measured over
 const PENDING_TIMEOUT = 3000; // ms we keep showing our value while HA catches up
 const HOLD_TIME = 500; // ms on the icon that opens more-info
 const STEP = 1; // % volume per keyboard step and drag snap
@@ -643,6 +649,7 @@ class VolumeSliderCard extends HTMLElement {
     this._els.slider.setPointerCapture?.(e.pointerId);
     this._els.container.classList.add("dragging");
     this._lastTick = null;
+    this._samples = [];
     this._downX = e.clientX;
     this._downY = e.clientY;
     this._moved = false;
@@ -693,16 +700,32 @@ class VolumeSliderCard extends HTMLElement {
     this._setLocal(this._snap(next));
   }
 
-  // Show the new value at once; send it once the user has paused for DEBOUNCE ms.
+  // Show the new value at once; send it once the user has paused for the debounce time.
   _setLocal(volume) {
     if (volume === this._localValue && this._sendTimer) return;
+    const delay = this._debounceFor(volume);
     this._haptics(volume);
     this._localValue = volume;
     clearTimeout(this._pendingTimer);
     this._pendingTimer = null;
     this._render(volume, false);
     clearTimeout(this._sendTimer);
-    this._sendTimer = setTimeout(() => this._flush(), DEBOUNCE);
+    this._sendTimer = setTimeout(() => this._flush(), delay);
+  }
+
+  // Up = above the player's current volume. Speed = how fast the value moved over the
+  // last SPEED_WINDOW ms, in % volume per second.
+  _debounceFor(volume) {
+    const now = performance.now();
+    this._samples = (this._samples ?? []).filter((s) => now - s.t <= SPEED_WINDOW);
+    this._samples.push({ t: now, v: volume });
+    const first = this._samples[0];
+    const dt = (now - first.t) / 1000;
+    const speed = dt > 0 ? Math.abs(volume - first.v) / dt : 0;
+    const reference = this._haVolume(this._stateObj()) ?? this._sentValue ?? volume;
+    const up = volume > reference;
+    this._lastDebounce = up && speed > FAST_UP_SPEED ? DEBOUNCE_FAST_UP : DEBOUNCE_QUICK;
+    return this._lastDebounce;
   }
 
   // A light tick every tenth of the slider and at both ends (Companion App).
