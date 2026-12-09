@@ -4,7 +4,8 @@
  * A volume slider for one media player. The whole card is the slider: icon, name, state
  * and value sit inside it. Horizontal, 1 row × 6 columns by default; resizable, also
  * vertical. Colors come from the theme (its slider color when active, its inactive color
- * otherwise). Sets the volume while you drag, 0.8 s after the last change.
+ * otherwise). Sets the volume while you drag, 0.4 s after the last change; a tap sets it at once.
+ * While you drag, a marker follows your finger and the fill shows the player's actual volume.
  *
  *   type: custom:volume-slider-card
  *   entity: media_player.living_room
@@ -26,7 +27,7 @@
 
 const VERSION = "2.0.0";
 
-const DEBOUNCE = 800; // ms of quiet before the volume is sent
+const DEBOUNCE = 400; // ms of quiet during a drag before the volume is sent (a tap sends at once)
 const PENDING_TIMEOUT = 3000; // ms we keep showing our value while HA catches up
 const HOLD_TIME = 500; // ms on the icon that opens more-info
 const STEP = 1; // % volume per keyboard step and drag snap
@@ -55,8 +56,6 @@ const STYLE = `
     /* Theme hooks. Refine's --rf-* tokens are used when present, HA's defaults otherwise. */
     --vs-ease: var(--rf-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
     --vs-dur: var(--rf-dur-base, 260ms);
-    --vs-dur-press-out: var(--rf-dur-press-out, 380ms);
-    --vs-press-scale: var(--rf-press-card-scale, 0.98);
   }
   ha-card {
     display: block;
@@ -64,11 +63,6 @@ const STYLE = `
     height: 100%;
     box-sizing: border-box;
     overflow: hidden;
-    transition: transform var(--vs-dur-press-out) var(--vs-ease);
-  }
-  ha-card.pressed {
-    transform: scale(var(--vs-press-scale));
-    transition-duration: var(--rf-dur-fast, 140ms);
   }
 
   .container {
@@ -119,11 +113,11 @@ const STYLE = `
   }
   .horizontal .fill {
     top: 0; bottom: 0; left: 0;
-    width: calc(var(--vs-pct) * 1%);
+    width: calc(var(--vs-fill-pct) * 1%);
   }
   .vertical .fill {
     left: 0; right: 0; bottom: 0;
-    height: calc(var(--vs-pct) * 1%);
+    height: calc(var(--vs-fill-pct) * 1%);
   }
   /* The edge of the fill: a solid bar that grows and glows while you drag. */
   .edge {
@@ -149,7 +143,7 @@ const STYLE = `
     transform: translate(-50%, 50%);
     bottom: clamp(4px, calc(var(--vs-pct) * 1%), calc(100% - 4px));
   }
-  .dragging .fill,
+  /* The fill shows the player's volume and glides there; the edge follows the finger. */
   .dragging .edge {
     transition-duration: 0ms, 0ms, var(--vs-dur), var(--vs-dur), var(--vs-dur), var(--vs-dur);
   }
@@ -218,7 +212,7 @@ const STYLE = `
     pointer-events: auto;
     cursor: pointer;
     --mdc-icon-size: 22px;
-    transition: transform var(--vs-dur-press-out) var(--vs-ease), color var(--vs-dur) var(--vs-ease);
+    transition: color var(--vs-dur) var(--vs-ease);
     -webkit-tap-highlight-color: transparent;
   }
   .inactive .icon {
@@ -234,10 +228,6 @@ const STYLE = `
     transition: opacity var(--vs-dur) var(--vs-ease);
   }
   .icon:hover::before { opacity: 0.28; }
-  .icon.pressed {
-    transform: scale(var(--rf-press-icon-scale, 1.15));
-    transition-duration: var(--rf-dur-fast, 140ms);
-  }
   .icon > ha-icon { position: relative; }
 
   .text {
@@ -283,7 +273,7 @@ const STYLE = `
     margin-left: 1px;
   }
   .dragging .value {
-    transform: scale(1.18);
+    transform: scale(1.6);
     color: var(--vs-color);
   }
   .inactive .value { color: var(--secondary-text-color); }
@@ -571,6 +561,11 @@ class VolumeSliderCard extends HTMLElement {
 
     container.classList.toggle("pending", this._localValue !== null && !this._dragging);
 
+    // Fill: what the player reports. Edge and number: what the user is choosing.
+    const haVol = this._haVolume(stateObj);
+    const fillVol = haVol ?? volume ?? 0;
+    slider.style.setProperty("--vs-fill-pct", clamp((fillVol / max) * 100, 0, 100));
+
     if (volume === null || volume === undefined) {
       slider.style.setProperty("--vs-pct", 0);
       slider.removeAttribute("aria-valuenow");
@@ -647,13 +642,16 @@ class VolumeSliderCard extends HTMLElement {
     this._timerBeforeDrag = this._sendTimer;
     this._els.slider.setPointerCapture?.(e.pointerId);
     this._els.container.classList.add("dragging");
-    this._els.card.classList.add("pressed");
     this._lastTick = null;
+    this._downX = e.clientX;
+    this._downY = e.clientY;
+    this._moved = false;
     this._setLocal(this._valueFromEvent(e));
   }
 
   _onPointerMove(e) {
     if (!this._dragging) return;
+    if (Math.hypot(e.clientX - this._downX, e.clientY - this._downY) > 6) this._moved = true;
     this._setLocal(this._valueFromEvent(e));
   }
 
@@ -662,9 +660,10 @@ class VolumeSliderCard extends HTMLElement {
     this._dragging = false;
     this._els.slider.releasePointerCapture?.(e.pointerId);
     this._els.container.classList.remove("dragging");
-    this._els.card.classList.remove("pressed");
     if (e.type === "pointerup") {
       this._setLocal(this._valueFromEvent(e));
+      // A tap (no drag) sets the volume right away.
+      if (!this._moved) this._flush();
     } else if (!this._timerBeforeDrag) {
       // The browser took the gesture over (e.g. a vertical swipe scrolls the page):
       // don't change the volume.

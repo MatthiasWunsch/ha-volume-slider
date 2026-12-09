@@ -13,14 +13,16 @@ A volume slider for one Home Assistant media player.
   (default: playing, paused, buffering, on); all others are inactive.
   `unavailable` and `unknown` also lock the slider.
 - `max` caps the slider: with `max: 50` a full slider is 50 % volume.
-- Sets the volume while you drag, 0.8 s after the last change (fixed).
+- Sets the volume while you drag, 0.4 s after the last change (fixed). A tap sets it at once.
 - Shows the entity's name (or `name`) and the volume in %.
 
 Interaction:
-- Drag or tap anywhere on the card to set the volume. While you drag, the fill deepens,
-  a glowing edge follows your finger, the number grows, and the card gives way slightly.
-  The Companion App ticks at every tenth of the slider and at both ends.
-- After you let go, the edge breathes until the player confirms the new volume.
+- Drag or tap anywhere on the card to set the volume. A tap sends at once; a drag sends
+  whenever you pause for 0.4 s.
+- While you drag, a glowing marker and the (enlarged) number follow your finger, while the
+  fill keeps showing the player's actual volume and glides over once it's sent, so you see
+  the debounce. The Companion App ticks at every tenth of the slider and at both ends.
+- After you let go, the marker breathes until the player confirms the new volume.
   Volume changes from elsewhere count to the new number.
 - The icon shows the level (low/medium/high, muted). Tap it to mute or unmute,
   hold it to open the more-info dialog.
