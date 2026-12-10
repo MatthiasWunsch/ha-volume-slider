@@ -32,6 +32,11 @@ const PENDING_TIMEOUT = 3000; // ms we keep showing our value while HA catches u
 const HOLD_TIME = 500; // ms on the icon that opens more-info
 const STEP = 1; // % volume per keyboard step and drag snap
 
+// Haptics (Companion App): a "selection" tick each tenth of the slider, "medium" at both ends.
+const TICK_ZONE = 10; // % of the slider between ticks
+const TICK_HYSTERESIS = 2; // % of the slider the finger must pass a mark by, so it can't buzz on it
+const TICK_MIN_GAP = 70; // ms between two haptics; faster ones are skipped, not queued
+
 const DEFAULT_ACTIVE_STATES = ["playing", "paused", "buffering", "on"];
 const DISABLED_STATES = ["unavailable", "unknown"];
 const MEDIA_PLAYER_STATES = ["on", "playing", "paused", "buffering", "idle", "standby", "off"];
@@ -544,17 +549,20 @@ class VolumeSliderCard extends HTMLElement {
     this._timerBeforeDrag = this._sendTimer;
     this._els.slider.setPointerCapture?.(e.pointerId);
     this._els.container.classList.add("dragging");
-    this._lastTick = null;
     this._downX = e.clientX;
     this._downY = e.clientY;
     this._moved = false;
-    this._setLocal(this._valueFromEvent(e));
+    const value = this._valueFromEvent(e);
+    this._dragHaptics(this._rawPct, true);
+    this._setLocal(value);
   }
 
   _onPointerMove(e) {
     if (!this._dragging) return;
     if (Math.hypot(e.clientX - this._downX, e.clientY - this._downY) > 6) this._moved = true;
-    this._setLocal(this._valueFromEvent(e));
+    const value = this._valueFromEvent(e);
+    this._dragHaptics(this._rawPct);
+    this._setLocal(value);
   }
 
   _onPointerUp(e) {
@@ -603,7 +611,6 @@ class VolumeSliderCard extends HTMLElement {
       this._render(volume, false); // the fill still follows the finger between whole numbers
       return;
     }
-    this._haptics(volume);
     this._localValue = volume;
     clearTimeout(this._pendingTimer);
     this._pendingTimer = null;
@@ -612,17 +619,38 @@ class VolumeSliderCard extends HTMLElement {
     this._sendTimer = setTimeout(() => this._flush(), DEBOUNCE);
   }
 
-  // A light tick every tenth of the slider and at both ends (Companion App).
-  _haptics(volume) {
-    const tenth = Math.floor((volume / this._config.max) * 10 + 1e-9);
-    if (this._lastTick !== null && this._lastTick !== undefined && tenth !== this._lastTick) {
-      const atEnd = volume <= 0 || volume >= this._config.max;
-      this._fireHaptic(atEnd ? "medium" : "selection");
+  // Called with the raw finger position (0–100 % of the slider) on every move.
+  // Zones are tenths of the slider; the zone only changes once the finger is TICK_HYSTERESIS
+  // past a mark, so wobbling on a mark gives one tick, not a burst. Skipping several marks
+  // in one move gives one tick. Reaching an end gives one "medium" until you leave it.
+  _dragHaptics(pct, start = false) {
+    if (start) {
+      this._tickZone = Math.floor(pct / TICK_ZONE);
+      this._atEnd = pct <= 0 || pct >= 100;
+      return;
     }
-    this._lastTick = tenth;
+    const atEnd = pct <= 0 || pct >= 100;
+    if (atEnd && !this._atEnd) {
+      this._atEnd = true;
+      this._tickZone = Math.floor(pct / TICK_ZONE);
+      this._fireHaptic("medium");
+      return;
+    }
+    this._atEnd = atEnd;
+    const zone = this._tickZone;
+    const lower = zone * TICK_ZONE - TICK_HYSTERESIS;
+    const upper = (zone + 1) * TICK_ZONE + TICK_HYSTERESIS;
+    if (pct < lower || pct > upper) {
+      this._tickZone = Math.floor(pct / TICK_ZONE);
+      if (!atEnd) this._fireHaptic("selection");
+    }
   }
 
   _fireHaptic(type) {
+    if (this._hass?.vibrate === false) return; // Profile → Vibrate is off
+    const now = performance.now();
+    if (this._lastHaptic && now - this._lastHaptic < TICK_MIN_GAP && type === "selection") return;
+    this._lastHaptic = now;
     window.dispatchEvent(new CustomEvent("haptic", { detail: type }));
   }
 

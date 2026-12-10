@@ -20,7 +20,9 @@ Interaction:
 - The volume is sent 50 ms after the last change while you drag (fixed), and at once on a tap.
 - The icon (mdi:volume-*) follows the selected value: low, medium, high, off at 0 or when muted.
   Tap it to mute or unmute, hold it to open the more-info dialog.
-- The Companion App ticks at every tenth of the slider and at both ends.
+- Haptics (Companion App only): a light tick at every tenth of the slider, a firmer one at
+  both ends. Resting on a mark doesn't buzz (the finger has to pass it by 2 %), and ticks
+  closer than 70 ms are skipped. Off when Profile → Vibrate is off.
 - Keyboard: arrow keys, Page Up/Down, Home/End.
 
 ![Preview in Refine Atelier](docs/preview.png)
