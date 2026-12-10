@@ -107,8 +107,12 @@ const STYLE = `
   .fill {
     position: absolute;
     background: color-mix(in srgb, var(--vs-color) var(--vs-fill-alpha), transparent);
-    transition: background-color var(--vs-dur) var(--vs-ease);
+    transition: width 120ms ease-out, height 120ms ease-out, background-color var(--vs-dur) var(--vs-ease);
     pointer-events: none;
+  }
+  /* Under the finger: no transition at all, the fill sits exactly where you touch. */
+  .dragging .fill {
+    transition: background-color var(--vs-dur) var(--vs-ease);
   }
   .horizontal .fill {
     top: 0; bottom: 0; left: 0;
@@ -484,7 +488,8 @@ class VolumeSliderCard extends HTMLElement {
       slider.removeAttribute("aria-valuenow");
       text = disabled && stateObj ? this._stateText(stateObj) : "– %";
     } else {
-      slider.style.setProperty("--vs-pct", clamp((volume / max) * 100, 0, 100));
+      const pct = this._localValue !== null && this._rawPct != null ? this._rawPct : (volume / max) * 100;
+      slider.style.setProperty("--vs-pct", clamp(pct, 0, 100));
       slider.setAttribute("aria-valuenow", String(Math.round(volume)));
       slider.setAttribute("aria-valuetext", `${Math.round(volume)} %`);
       text = `${Math.round(volume)} %`;
@@ -524,6 +529,8 @@ class VolumeSliderCard extends HTMLElement {
       this._orientation === "vertical"
         ? (rect.bottom - e.clientY) / rect.height
         : (e.clientX - rect.left) / rect.width;
+    // The fill follows the finger exactly; only the value (shown and sent) is rounded.
+    this._rawPct = clamp(frac, 0, 1) * 100;
     return this._snap(clamp(frac, 0, 1) * this._config.max);
   }
 
@@ -585,13 +592,17 @@ class VolumeSliderCard extends HTMLElement {
     }[e.key];
     if (next === undefined) return;
     e.preventDefault();
+    this._rawPct = null;
     this._setLocal(this._snap(next));
   }
 
   // Show the new value at once; send it once the user has paused for the debounce time.
   _setLocal(volume) {
     // Same value as already scheduled or sent: nothing to do.
-    if (volume === this._localValue && (this._sendTimer || this._sentValue === volume)) return;
+    if (volume === this._localValue && (this._sendTimer || this._sentValue === volume)) {
+      this._render(volume, false); // the fill still follows the finger between whole numbers
+      return;
+    }
     this._haptics(volume);
     this._localValue = volume;
     clearTimeout(this._pendingTimer);
@@ -644,6 +655,7 @@ class VolumeSliderCard extends HTMLElement {
 
   _clearPending() {
     this._localValue = null;
+    this._rawPct = null;
     this._sentValue = null;
     clearTimeout(this._pendingTimer);
     this._pendingTimer = null;

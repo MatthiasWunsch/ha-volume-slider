@@ -15,7 +15,8 @@ A volume slider for one Home Assistant media player.
 - Shows the entity's name (or `name`) and, below it, the volume in % (bold while it's being changed).
 
 Interaction:
-- Drag or tap anywhere on the card. The fill follows your finger directly.
+- Drag or tap anywhere on the card. The fill follows your finger directly and smoothly;
+  only the % value (shown and sent) is rounded to whole numbers.
 - The volume is sent 50 ms after the last change while you drag (fixed), and at once on a tap.
 - The icon (mdi:volume-*) follows the selected value: low, medium, high, off at 0 or when muted.
   Tap it to mute or unmute, hold it to open the more-info dialog.
