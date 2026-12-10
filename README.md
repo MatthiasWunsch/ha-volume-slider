@@ -2,33 +2,24 @@
 
 A volume slider for one Home Assistant media player.
 
-- The whole card is the slider; icon, name, state and value sit inside it.
+- The whole card is the slider; icon, name and volume sit inside it.
   Horizontal and 1 row × 6 columns by default in a sections view, resizable.
   `orientation: vertical` (6 rows × 3 columns by default) or `auto` (by card shape) also work.
 - Theme colors: active uses the theme's slider color (`--slider-color`, HA default: primary),
   inactive uses the theme's inactive colors (`--state-inactive-color`, `--state-icon-color`).
-  Radius, icon chip, number weight and press animation follow the theme too
-  (Refine's `--rf-*` tokens when present).
+  Radius, icon chip and fonts follow the theme too (Refine's `--rf-*` tokens when present).
 - Active / inactive: `active_states` picks the player states that count as active
   (default: playing, paused, buffering, on); all others are inactive.
   `unavailable` and `unknown` also lock the slider.
 - `max` caps the slider: with `max: 50` a full slider is 50 % volume.
-- Sets the volume while you drag, debounced by direction and speed (fixed):
-  100 ms when turning down or turning up slowly (≤ 4 % volume per second),
-  300 ms when turning up faster. A tap sets it at once.
-- Shows the entity's name (or `name`) and the volume in %.
+- Shows the entity's name (or `name`) and, below it, the volume in % (bold while it's being changed).
 
 Interaction:
-- Drag or tap anywhere on the card to set the volume. A tap sends at once; a drag sends
-  whenever you pause for the debounce time (100 ms, or 300 ms when turning up fast).
-  "Up" means above the player's current volume; speed is measured over the last 0.3 s.
-- While you drag, a glowing marker and the (enlarged) number follow your finger. The fill
-  starts creeping toward the marker right away (it's responding) and catches up fast once
-  the volume is sent, so you see the debounce. The Companion App ticks at every tenth of the slider and at both ends.
-- After you let go, the marker breathes until the player confirms the new volume.
-  Volume changes from elsewhere count to the new number.
-- The icon shows the level (low/medium/high, muted). Tap it to mute or unmute,
-  hold it to open the more-info dialog.
+- Drag or tap anywhere on the card. The fill follows your finger directly.
+- The volume is sent 50 ms after the last change while you drag (fixed), and at once on a tap.
+- The icon (mdi:volume-*) follows the selected value: low, medium, high, off at 0 or when muted.
+  Tap it to mute or unmute, hold it to open the more-info dialog.
+- The Companion App ticks at every tenth of the slider and at both ends.
 - Keyboard: arrow keys, Page Up/Down, Home/End.
 
 ![Preview in Refine Atelier](docs/preview.png)

@@ -1,12 +1,11 @@
 /**
  * Volume Slider Card for Home Assistant
  *
- * A volume slider for one media player. The whole card is the slider: icon, name, state
- * and value sit inside it. Horizontal, 1 row × 6 columns by default; resizable, also
+ * A volume slider for one media player. The whole card is the slider: icon, name and
+ * volume sit inside it. Horizontal, 1 row × 6 columns by default; resizable, also
  * vertical. Colors come from the theme (its slider color when active, its inactive color
- * otherwise). Sets the volume while you drag (debounced: 100 ms down or slowly up, 300 ms
- * fast up); a tap sets it at once.
- * While you drag, a marker follows your finger and the fill shows the player's actual volume.
+ * otherwise). The fill follows your finger directly; the volume is sent while you drag,
+ * 50 ms after the last change, and at once on a tap.
  *
  *   type: custom:volume-slider-card
  *   entity: media_player.living_room
@@ -26,20 +25,9 @@
  * No build step: plain web component, no dependencies.
  */
 
-const VERSION = "2.0.0";
+const VERSION = "3.0.0";
 
-// Debounce during a drag (a tap sends at once), by direction and speed of the change:
-// turning down, or up slowly, sends quickly; turning up fast waits a bit longer.
-const DEBOUNCE_QUICK = 100; // ms: volume down, or volume up at ≤ FAST_UP_SPEED
-const DEBOUNCE_FAST_UP = 300; // ms: volume up faster than FAST_UP_SPEED
-const FAST_UP_SPEED = 4; // % volume per second
-const SPEED_WINDOW = 300; // ms of recent movement the speed is measured over
-
-// Fill animation: it eases toward its target at a rate per second (exponential approach).
-// While the debounce runs it creeps toward the marker (it's responding), once the volume
-// is sent it catches up fast.
-const FILL_RATE_CREEP = 0.9; // ~9 % of the gap in 100 ms, ~24 % in 300 ms
-const FILL_RATE_FAST = 14; // ~75 % of the gap in 100 ms
+const DEBOUNCE = 50; // ms after the last change during a drag before the volume is sent (a tap sends at once)
 const PENDING_TIMEOUT = 3000; // ms we keep showing our value while HA catches up
 const HOLD_TIME = 500; // ms on the icon that opens more-info
 const STEP = 1; // % volume per keyboard step and drag snap
@@ -119,62 +107,17 @@ const STYLE = `
   .fill {
     position: absolute;
     background: color-mix(in srgb, var(--vs-color) var(--vs-fill-alpha), transparent);
-    /* Position is animated in JS (_animateFill): slow creep during the debounce, fast after. */
     transition: background-color var(--vs-dur) var(--vs-ease);
     pointer-events: none;
   }
   .horizontal .fill {
     top: 0; bottom: 0; left: 0;
-    width: calc(var(--vs-fill-pct) * 1%);
+    width: calc(var(--vs-pct) * 1%);
   }
   .vertical .fill {
     left: 0; right: 0; bottom: 0;
-    height: calc(var(--vs-fill-pct) * 1%);
+    height: calc(var(--vs-pct) * 1%);
   }
-  /* The edge of the fill: a solid bar that grows and glows while you drag. */
-  .edge {
-    position: absolute;
-    border-radius: 2px;
-    background: var(--vs-color);
-    pointer-events: none;
-    transition: left var(--vs-dur) var(--vs-ease), bottom var(--vs-dur) var(--vs-ease),
-      height var(--vs-dur) var(--vs-ease), width var(--vs-dur) var(--vs-ease),
-      box-shadow var(--vs-dur) var(--vs-ease), opacity var(--vs-dur) var(--vs-ease);
-  }
-  .horizontal .edge {
-    top: 50%;
-    width: 3px;
-    height: 44%;
-    transform: translate(-50%, -50%);
-    left: clamp(4px, calc(var(--vs-pct) * 1%), calc(100% - 4px));
-  }
-  .vertical .edge {
-    left: 50%;
-    height: 3px;
-    width: 44%;
-    transform: translate(-50%, 50%);
-    bottom: clamp(4px, calc(var(--vs-pct) * 1%), calc(100% - 4px));
-  }
-  /* The fill shows the player's volume and glides there; the edge follows the finger. */
-  .dragging .edge {
-    transition-duration: 0ms, 0ms, var(--vs-dur), var(--vs-dur), var(--vs-dur), var(--vs-dur);
-  }
-  .horizontal.dragging .edge { height: 72%; }
-  .vertical.dragging .edge { width: 72%; }
-  .dragging .edge {
-    box-shadow: 0 0 14px 2px color-mix(in srgb, var(--vs-color) 55%, transparent);
-  }
-  /* Sent, waiting for the player to confirm: the edge breathes. */
-  .pending:not(.dragging) .edge {
-    animation: vs-breathe 1.1s var(--vs-ease) infinite;
-  }
-  @keyframes vs-breathe {
-    50% { opacity: 0.3; }
-  }
-  /* At rest the fill speaks for itself; the edge shows up while you drag. */
-  .edge { opacity: 0; }
-  .dragging .edge, .pending .edge { opacity: 1; }
-  .disabled .edge { display: none; }
   .disabled .slider { cursor: not-allowed; }
 
   /* ---------- Content inside the slider ---------- */
@@ -192,23 +135,10 @@ const STYLE = `
   }
   .vertical .content {
     flex-direction: column;
-    align-items: stretch;
+    align-items: flex-start;
     gap: 8px;
     padding: 10px 12px;
   }
-  .vertical .top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .horizontal .top {
-    display: contents;
-  }
-  .vertical .text { flex: none; }
-  .horizontal .icon { order: 0; }
-  .horizontal .text { order: 1; }
-  .horizontal .value { order: 2; }
 
   /* Icon chip as on tiles: 36px, the theme's tile icon radius, its color at 20 %. */
   .icon {
@@ -247,8 +177,10 @@ const STYLE = `
     flex-direction: column;
     justify-content: center;
     min-width: 0;
+    max-width: 100%;
     flex: 1;
   }
+  .vertical .text { flex: none; }
   .name {
     font-size: var(--ha-font-size-m, 14px);
     font-weight: var(--rf-media-name-weight, var(--ha-font-weight-medium, 500));
@@ -259,38 +191,21 @@ const STYLE = `
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .state {
+  /* The volume, where a tile shows its state. Bold while it's being changed. */
+  .value {
     font-size: var(--ha-font-size-s, 12px);
     line-height: 16px;
+    font-weight: var(--ha-font-weight-normal, 400);
+    font-variant-numeric: tabular-nums;
     color: var(--secondary-text-color);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .value {
-    flex: none;
-    font-size: var(--ha-font-size-l, 16px);
-    font-weight: var(--rf-number-weight, var(--ha-font-weight-bold, 700));
-    letter-spacing: var(--rf-number-tracking, 0);
-    font-variant-numeric: tabular-nums;
+  .changing .value {
+    font-weight: var(--ha-font-weight-bold, 700);
     color: var(--primary-text-color);
-    white-space: nowrap;
-    transform-origin: right center;
-    transition: transform var(--vs-dur) var(--vs-ease), color var(--vs-dur) var(--vs-ease);
   }
-  .value .unit {
-    font-size: 0.75em;
-    font-weight: var(--ha-font-weight-normal, 400);
-    color: var(--secondary-text-color);
-    margin-left: 1px;
-  }
-  .dragging .value {
-    transform: scale(1.6);
-    color: var(--vs-color);
-  }
-  .inactive .value { color: var(--secondary-text-color); }
-  .inactive.dragging .value { color: var(--primary-text-color); }
-  .vertical .value { font-size: var(--ha-font-size-xl, 20px); }
 `;
 
 class VolumeSliderCard extends HTMLElement {
@@ -304,7 +219,6 @@ class VolumeSliderCard extends HTMLElement {
     this._sentValue = null;
     this._sendTimer = null;
     this._pendingTimer = null;
-    this._shownValue = null; // number currently on screen (for the count animation)
     this._orientation = "horizontal";
     this._built = false;
   }
@@ -450,16 +364,12 @@ class VolumeSliderCard extends HTMLElement {
         <div class="container">
           <div class="slider" role="slider" tabindex="0" aria-valuemin="0">
             <div class="fill"></div>
-            <div class="edge"></div>
           </div>
           <div class="content">
-            <div class="top">
-              <div class="icon" role="button" tabindex="0"><ha-icon></ha-icon></div>
-              <div class="value"></div>
-            </div>
+            <div class="icon" role="button" tabindex="0"><ha-icon></ha-icon></div>
             <div class="text">
               <div class="name"></div>
-              <div class="state"></div>
+              <div class="value"></div>
             </div>
           </div>
         </div>
@@ -471,7 +381,6 @@ class VolumeSliderCard extends HTMLElement {
       icon: root.querySelector(".icon"),
       iconEl: root.querySelector("ha-icon"),
       name: root.querySelector(".name"),
-      state: root.querySelector(".state"),
       value: root.querySelector(".value"),
       slider: root.querySelector(".slider"),
     };
@@ -530,12 +439,12 @@ class VolumeSliderCard extends HTMLElement {
   _update() {
     if (!this._built || !this._hass || !this._config) return;
     const stateObj = this._stateObj();
-    const { container, name, state } = this._els;
+    const { container, name, value } = this._els;
 
     if (!stateObj) {
       container.classList.add("inactive", "disabled");
       name.textContent = this._config.name ?? this._config.entity;
-      state.textContent = "Entity not found";
+      value.textContent = "Entity not found";
       this._render(null, true);
       return;
     }
@@ -552,10 +461,6 @@ class VolumeSliderCard extends HTMLElement {
 
     name.textContent = this._config.name || stateObj.attributes.friendly_name || this._config.entity;
 
-    let stateText = this._hass.formatEntityState ? this._hass.formatEntityState(stateObj) : stateObj.state;
-    if (stateObj.attributes.is_volume_muted) stateText += " · Muted";
-    state.textContent = stateText;
-
     // Drop the locally held value once HA reports it.
     const haVol = this._haVolume(stateObj);
     if (!this._dragging && !this._sendTimer && this._localValue !== null && haVol !== null) {
@@ -571,79 +476,39 @@ class VolumeSliderCard extends HTMLElement {
     const stateObj = this._stateObj();
     const muted = !!stateObj?.attributes?.is_volume_muted;
 
-    container.classList.toggle("pending", this._localValue !== null && !this._dragging);
+    container.classList.toggle("changing", this._dragging || this._localValue !== null);
 
-    // Fill: heads for the chosen value (creeping during the debounce, fast once sent),
-    // otherwise shows what the player reports. Edge and number: what the user is choosing.
-    const haVol = this._haVolume(stateObj);
-    const fillTarget = this._localValue ?? haVol ?? volume ?? 0;
-    this._fillTarget = clamp((fillTarget / max) * 100, 0, 100);
-    this._animateFill();
-
+    let text;
     if (volume === null || volume === undefined) {
       slider.style.setProperty("--vs-pct", 0);
       slider.removeAttribute("aria-valuenow");
-      this._setShownValue(null);
+      text = disabled && stateObj ? this._stateText(stateObj) : "– %";
     } else {
       slider.style.setProperty("--vs-pct", clamp((volume / max) * 100, 0, 100));
       slider.setAttribute("aria-valuenow", String(Math.round(volume)));
       slider.setAttribute("aria-valuetext", `${Math.round(volume)} %`);
-      // Count to the new value when it changes on its own; follow the finger directly.
-      this._setShownValue(Math.round(volume), !this._dragging && this._localValue === null);
+      text = `${Math.round(volume)} %`;
     }
+    if (muted) text += " · Muted";
+    this._els.value.textContent = stateObj ? text : "Entity not found";
     slider.setAttribute("aria-valuemax", String(max));
     slider.setAttribute("aria-label", this._els.name.textContent);
     if (disabled) slider.setAttribute("aria-disabled", "true");
     else slider.removeAttribute("aria-disabled");
 
-    // Icon follows the level, like a speaker's own display.
+    // Icon follows the selected value, relative to the slider's range.
+    const level = volume ? volume / max : 0;
     let icon = "mdi:volume-high";
-    if (!stateObj || DISABLED_STATES.includes(stateObj.state)) icon = "mdi:speaker-off";
-    else if (muted) icon = "mdi:volume-off";
-    else if (!volume) icon = "mdi:volume-low";
-    else if (volume < 34) icon = "mdi:volume-low";
-    else if (volume < 67) icon = "mdi:volume-medium";
+    if (!stateObj || DISABLED_STATES.includes(stateObj.state) || muted) icon = "mdi:volume-off";
+    else if (level <= 0) icon = "mdi:volume-variant-off";
+    else if (level < 1 / 3) icon = "mdi:volume-low";
+    else if (level < 2 / 3) icon = "mdi:volume-medium";
     iconEl.icon = icon;
     iconEl.setAttribute("icon", icon);
   }
 
-  _animateFill() {
-    if (this._fillFrame) return;
-    let last = performance.now();
-    const step = (now) => {
-      const dt = Math.min(0.1, (now - last) / 1000);
-      last = now;
-      if (this._fillPos === undefined) this._fillPos = this._fillTarget;
-      const rate = this._sendTimer ? FILL_RATE_CREEP : FILL_RATE_FAST;
-      const gap = this._fillTarget - this._fillPos;
-      this._fillPos = Math.abs(gap) < 0.05 ? this._fillTarget : this._fillPos + gap * (1 - Math.exp(-rate * dt));
-      this._els.slider.style.setProperty("--vs-fill-pct", this._fillPos.toFixed(2));
-      this._fillFrame = this._fillPos === this._fillTarget ? null : requestAnimationFrame(step);
-    };
-    this._fillFrame = requestAnimationFrame(step);
-  }
-
-  _setShownValue(target, animate = false) {
-    const valueEl = this._els.value;
-    const write = (v) => {
-      valueEl.innerHTML = v === null ? `–<span class="unit">%</span>` : `${v}<span class="unit">%</span>`;
-    };
-    cancelAnimationFrame(this._countFrame);
-    const from = this._shownValue;
-    this._shownValue = target;
-    if (!animate || from === null || target === null || from === target) {
-      write(target);
-      return;
-    }
-    const start = performance.now();
-    const duration = 420;
-    const tick = (now) => {
-      const t = clamp((now - start) / duration, 0, 1);
-      const eased = 1 - Math.pow(1 - t, 3);
-      write(Math.round(from + (target - from) * eased));
-      if (t < 1) this._countFrame = requestAnimationFrame(tick);
-    };
-    this._countFrame = requestAnimationFrame(tick);
+  _stateText(stateObj) {
+    return this._hass?.formatEntityState ? this._hass.formatEntityState(stateObj) : stateObj.state;
   }
 
   // ---------- Slider interaction ----------
@@ -673,7 +538,6 @@ class VolumeSliderCard extends HTMLElement {
     this._els.slider.setPointerCapture?.(e.pointerId);
     this._els.container.classList.add("dragging");
     this._lastTick = null;
-    this._samples = [];
     this._downX = e.clientX;
     this._downY = e.clientY;
     this._moved = false;
@@ -726,30 +590,15 @@ class VolumeSliderCard extends HTMLElement {
 
   // Show the new value at once; send it once the user has paused for the debounce time.
   _setLocal(volume) {
-    if (volume === this._localValue && this._sendTimer) return;
-    const delay = this._debounceFor(volume);
+    // Same value as already scheduled or sent: nothing to do.
+    if (volume === this._localValue && (this._sendTimer || this._sentValue === volume)) return;
     this._haptics(volume);
     this._localValue = volume;
     clearTimeout(this._pendingTimer);
     this._pendingTimer = null;
     this._render(volume, false);
     clearTimeout(this._sendTimer);
-    this._sendTimer = setTimeout(() => this._flush(), delay);
-  }
-
-  // Up = above the player's current volume. Speed = how fast the value moved over the
-  // last SPEED_WINDOW ms, in % volume per second.
-  _debounceFor(volume) {
-    const now = performance.now();
-    this._samples = (this._samples ?? []).filter((s) => now - s.t <= SPEED_WINDOW);
-    this._samples.push({ t: now, v: volume });
-    const first = this._samples[0];
-    const dt = (now - first.t) / 1000;
-    const speed = dt > 0 ? Math.abs(volume - first.v) / dt : 0;
-    const reference = this._haVolume(this._stateObj()) ?? this._sentValue ?? volume;
-    const up = volume > reference;
-    this._lastDebounce = up && speed > FAST_UP_SPEED ? DEBOUNCE_FAST_UP : DEBOUNCE_QUICK;
-    return this._lastDebounce;
+    this._sendTimer = setTimeout(() => this._flush(), DEBOUNCE);
   }
 
   // A light tick every tenth of the slider and at both ends (Companion App).
@@ -791,7 +640,6 @@ class VolumeSliderCard extends HTMLElement {
       this._clearPending();
       this._update();
     }, PENDING_TIMEOUT);
-    if (!this._dragging) this._els.container.classList.add("pending");
   }
 
   _clearPending() {
@@ -799,7 +647,7 @@ class VolumeSliderCard extends HTMLElement {
     this._sentValue = null;
     clearTimeout(this._pendingTimer);
     this._pendingTimer = null;
-    this._els?.container.classList.remove("pending");
+    this._els?.container.classList.remove("changing");
   }
 
   // ---------- Icon: tap = mute, hold = more-info ----------
