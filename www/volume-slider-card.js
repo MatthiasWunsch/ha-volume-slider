@@ -64,10 +64,16 @@ const STYLE = `
     display: block;
     position: relative;
     height: 100%;
+    /* Outside a grid cell (card picker preview, masonry view) nothing gives the card a
+       height, and its content is absolutely positioned: keep it one row tall. */
+    min-height: var(--row-height, 56px);
     box-sizing: border-box;
     overflow: hidden;
   }
 
+  ha-card.vertical {
+    min-height: 240px;
+  }
   .container {
     /* Active: the theme's slider color (HA default: primary). Inactive: the theme's inactive color. */
     --vs-active-color: var(--slider-color, var(--ha-slider-indicator-color, var(--primary-color)));
@@ -427,6 +433,7 @@ class VolumeSliderCard extends HTMLElement {
     this._orientation = o;
     this._els.container.classList.toggle("vertical", o === "vertical");
     this._els.container.classList.toggle("horizontal", o === "horizontal");
+    this._els.card.classList.toggle("vertical", o === "vertical");
     this._els.slider.setAttribute("aria-orientation", o);
   }
 
