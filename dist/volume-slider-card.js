@@ -25,7 +25,7 @@
  * No build step: plain web component, no dependencies.
  */
 
-const VERSION = "3.0.0";
+const VERSION = "1.0.0";
 
 const DEBOUNCE = 50; // ms after the last change during a drag before the volume is sent (a tap sends at once)
 const PENDING_TIMEOUT = 3000; // ms we keep showing our value while HA catches up
@@ -56,9 +56,9 @@ const STYLE = `
   :host {
     display: block;
     height: 100%;
-    /* Theme hooks. Refine's --rf-* tokens are used when present, HA's defaults otherwise. */
-    --vs-ease: var(--rf-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
-    --vs-dur: var(--rf-dur-base, 260ms);
+    /* Theme hooks: a theme can set these, the card's defaults apply otherwise. */
+    --vs-ease: var(--volume-slider-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+    --vs-dur: var(--volume-slider-duration, 260ms);
   }
   ha-card {
     display: block;
@@ -146,7 +146,7 @@ const STYLE = `
   }
   .horizontal .content {
     align-items: center;
-    gap: var(--rf-media-chip-gap, 10px);
+    gap: var(--volume-slider-icon-gap, 10px);
     padding: 0 16px 0 10px;
   }
   .vertical .content {
@@ -199,7 +199,7 @@ const STYLE = `
   .vertical .text { flex: none; }
   .name {
     font-size: var(--ha-font-size-m, 14px);
-    font-weight: var(--rf-media-name-weight, var(--ha-font-weight-medium, 500));
+    font-weight: var(--volume-slider-name-weight, var(--ha-font-weight-medium, 500));
     line-height: 20px;
     letter-spacing: 0.1px;
     color: var(--primary-text-color);

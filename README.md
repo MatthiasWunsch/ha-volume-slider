@@ -62,6 +62,15 @@ The card uses your theme's variables, so it needs no setup:
 - Inactive: `--state-inactive-color` and `--state-icon-color`.
 - Radius, icon chip and fonts follow the theme's card settings.
 
+A theme can also fine-tune the card with these optional variables:
+
+| Variable | Default | What it changes |
+|---|---|---|
+| `volume-slider-name-weight` | `--ha-font-weight-medium` (500) | Font weight of the name |
+| `volume-slider-icon-gap` | `10px` | Space between the icon and the text |
+| `volume-slider-ease` | `cubic-bezier(0.2, 0.8, 0.2, 1)` | Easing of color changes |
+| `volume-slider-duration` | `260ms` | Duration of color changes |
+
 ## Compatibility
 
 - Home Assistant 2024.11 or later.
@@ -73,7 +82,7 @@ There is no build step. The card is a single plain web component in `dist/volume
 
 ```bash
 python3 -m http.server 8000
-# open http://localhost:8000/dev/preview.html
+# open http://localhost:8000/dev/preview.html (add ?theme=dark for dark mode)
 ```
 
 The preview runs the card against fake entities, without Home Assistant, and logs the service calls below the cards.
@@ -88,4 +97,4 @@ Contributions are welcome, AI-assisted ones included. If you use AI tools, pleas
 
 ## License
 
-<!-- To be decided: MIT is the common choice for dashboard cards. -->
+[MIT](LICENSE)

@@ -6,15 +6,14 @@
 <!--
   Preview without Home Assistant: a fake `hass` object and stand-ins for <ha-card> and
   <ha-icon>. Serve the repo root (python3 -m http.server) and open
-    http://localhost:8000/dev/preview.html                 HA default (light)
-    http://localhost:8000/dev/preview.html?theme=atelier   Refine Atelier, evening
-    http://localhost:8000/dev/preview.html?theme=atelier-day
+    http://localhost:8000/dev/preview.html              HA default theme, light
+    http://localhost:8000/dev/preview.html?theme=dark   HA default theme, dark
   Service calls are logged below the cards and change the fake state.
 -->
 <style>
   body {
     margin: 0; padding: 24px;
-    font-family: var(--rf-font, Roboto, system-ui, sans-serif);
+    font-family: Roboto, Noto, system-ui, sans-serif;
     background: var(--primary-background-color);
     /* HA defaults (light) */
     --primary-color: #009ac7;
@@ -23,44 +22,19 @@
     --primary-background-color: #fafafa;
     --card-background-color: #fff;
     --ha-card-background: #fff;
-    --ha-card-border-color: #e0e0e0;
+    --divider-color: rgba(0, 0, 0, 0.12);
     --state-inactive-color: #9e9e9e;
     --state-icon-color: #44739e;
     --red-color: #f44336;
   }
-  /* Refine Atelier: values from ha-theme/themes/refine-atelier.yaml */
-  body.atelier, body.atelier-day {
-    --rf-font: "Geist", "Inter", system-ui, sans-serif;
-    --rf-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-    --rf-press-card-scale: 0.98;
-    --rf-number-weight: 720;
-    --rf-number-tracking: -0.03em;
-    --rf-media-name-weight: 600;
-    --ha-card-border-radius: 16px;
-    --ha-tile-icon-border-radius: 12px;
-    --rf-accent: #D4A66C;
-    --primary-color: var(--rf-accent);
-    --slider-color: var(--rf-accent);
-    --state-active-color: var(--rf-accent);
-    --state-icon-active-color: var(--rf-accent);
-    --primary-text-color: #EEEBE2;
-    --secondary-text-color: #B3B0A3;
-    --state-inactive-color: #9A9789;
-    --state-icon-color: #9A9789;
-    --ha-card-border-color: rgba(240, 232, 210, 0.12);
-    --ha-card-background: #1B221D;
-    --card-background-color: #1B221D;
-    --primary-background-color: #101A12;
-    --red-color: #E06A63;
-  }
-  body.atelier-day {
-    --primary-background-color: #3D5A43;
-    --ha-card-background: rgba(26, 32, 28, 0.42);
-    --ha-card-border-color: rgba(240, 232, 210, 0.07);
-    --primary-text-color: #F5F2EB;
-    --secondary-text-color: #E6E3D9;
-    --state-inactive-color: #C6C3B6;
-    --state-icon-color: #C6C3B6;
+  /* HA defaults (dark), from the frontend's darkColorStyles */
+  body.dark {
+    --primary-text-color: #e1e1e1;
+    --secondary-text-color: #9b9b9b;
+    --primary-background-color: #111111;
+    --card-background-color: #1c1c1c;
+    --ha-card-background: #1c1c1c;
+    --divider-color: rgba(225, 225, 225, 0.12);
   }
   .grid { display: grid; grid-template-columns: repeat(12, 34px); grid-auto-rows: 56px; gap: 8px; }
   .grid > * { grid-column: span 6; grid-row: span 1; }
@@ -75,14 +49,15 @@
 <script>
   const theme = new URLSearchParams(location.search).get("theme");
   if (theme) document.body.classList.add(theme);
-  // Stand-in for HA's ha-card: background, hairline and radius from the theme.
+  // Stand-in for HA's ha-card: background, border and radius as in HA's ha-card.
   customElements.define("ha-card", class extends HTMLElement {
     constructor() {
       super();
       this.attachShadow({ mode: "open" }).innerHTML = `<style>:host { display: block;
         background: var(--ha-card-background, var(--card-background-color));
-        border-radius: var(--ha-card-border-radius, 12px);
-        border: 1px solid var(--ha-card-border-color, #e0e0e0); box-sizing: border-box; }</style><slot></slot>`;
+        border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg, 12px));
+        border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color, #e0e0e0));
+        box-sizing: border-box; color: var(--primary-text-color); }</style><slot></slot>`;
     }
   });
   // Stand-in for HA's ha-icon: a speaker glyph, with waves by level.
