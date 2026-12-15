@@ -726,7 +726,7 @@ if (!customElements.get("volume-slider-card")) {
   window.customCards = window.customCards || [];
   window.customCards.push({
     type: "volume-slider-card",
-    name: "Volume Slider",
+    name: "Volume Slider Card",
     description: "A volume slider for a media player, with a maximum and theme colors.",
     preview: true,
     documentationURL: "https://github.com/MatthiasWunsch/ha-volume-slider",

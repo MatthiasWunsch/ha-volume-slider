@@ -36,7 +36,7 @@ A volume slider for Home Assistant media players: the whole card is the slider.
 
 ## Usage
 
-Edit a dashboard → **Add card** → **Volume Slider**. Or in YAML:
+Edit a dashboard → **Add card** → **Volume Slider Card**. Or in YAML:
 
 ```yaml
 type: custom:volume-slider-card
