@@ -124,6 +124,10 @@
     cards.push(card);
   }
   window.cards = cards;
+  // ?focus: focus the first slider, to check the keyboard focus ring in a screenshot.
+  if (new URLSearchParams(location.search).has("focus")) {
+    requestAnimationFrame(() => cards[0].shadowRoot.querySelector(".slider")?.focus({ focusVisible: true }));
+  }
   document.addEventListener("hass-more-info", (e) => log(`more-info ${e.detail.entityId}`));
   window.addEventListener("haptic", (e) => (window.haptics = (window.haptics || 0) + 1));
 </script>

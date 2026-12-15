@@ -4,7 +4,7 @@ A volume slider for Home Assistant media players: the whole card is the slider.
 
 [![Open in the Home Assistant Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MatthiasWunsch&repository=ha-volume-slider&category=plugin)
 
-![Volume Slider Card](https://raw.githubusercontent.com/MatthiasWunsch/ha-volume-slider/main/docs/preview.png)
+<img src="https://raw.githubusercontent.com/MatthiasWunsch/ha-volume-slider/main/docs/preview-light.png" alt="Volume Slider Card, light mode" width="49%"> <img src="https://raw.githubusercontent.com/MatthiasWunsch/ha-volume-slider/main/docs/preview-dark.png" alt="Volume Slider Card, dark mode" width="49%">
 
 ## Features
 
