@@ -82,7 +82,10 @@ const STYLE = `
     --vs-fill-alpha: 22%;
     position: absolute;
     inset: 0;
-    border-radius: inherit;
+    /* ha-card clips its content to the inner edge of its border, which is less round than
+       the outer edge. "inherit" took the outer radius, so the focus ring was cut off in the
+       corners on themes with a card border. Use the same variables ha-card uses. */
+    border-radius: max(0px, calc(var(--ha-card-border-radius, var(--ha-border-radius-lg, 12px)) - var(--ha-card-border-width, 1px)));
   }
   .container.inactive {
     --vs-color: var(--vs-inactive-color);
