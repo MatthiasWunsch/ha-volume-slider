@@ -9,9 +9,9 @@ A volume slider for Home Assistant media players: the whole card is the slider.
 ## Features
 
 - **The whole card is the slider.** Drag or tap anywhere. The icon, name and volume sit inside it.
-- **Follows your finger.** The fill moves smoothly while you drag. Only the value that gets sent is rounded.
+- **Follows your finger.** The volumes moves smoothly while you drag.
 - **Gentle on your speakers.** While you drag, the volume is sent 50 ms after the last change. A tap sends it at once.
-- **Volume cap.** With `max: 50`, a full slider means 50 % volume.
+- **Optional volume cap.** Set a max volume for the slide. Example: `max: 50`, a full slider means 50 % volume.
 - **Mute on the icon.** Tap the icon to mute or unmute. Hold it to open the more-info dialog.
 - **Fits your theme.** It uses your theme's slider, state and radius colors, so there's nothing to style.
 - **Haptics** in the Companion App: one light tick per volume change sent.
