@@ -22,7 +22,7 @@ VERSION="$(git -C "$REPO_DIR" rev-parse --short HEAD)"
 
 echo "→ Copying $CARD_FILE to $CONFIG_DIR/www/"
 mkdir -p "$CONFIG_DIR/www"
-cp "$REPO_DIR/www/$CARD_FILE" "$CONFIG_DIR/www/$CARD_FILE"
+cp "$REPO_DIR/dist/$CARD_FILE" "$CONFIG_DIR/www/$CARD_FILE"
 
 manual_steps() {
   echo "→ Please set the resource by hand:"

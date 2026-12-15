@@ -1,92 +1,91 @@
 # Volume Slider Card
 
-A volume slider for one Home Assistant media player.
+A volume slider for Home Assistant media players: the whole card is the slider.
 
-- The whole card is the slider; icon, name and volume sit inside it.
-  Horizontal and 1 row × 6 columns by default in a sections view, resizable.
-  `orientation: vertical` (6 rows × 3 columns by default) or `auto` (by card shape) also work.
-- Theme colors: active uses the theme's slider color (`--slider-color`, HA default: primary),
-  inactive uses the theme's inactive colors (`--state-inactive-color`, `--state-icon-color`).
-  Radius, icon chip and fonts follow the theme too (Refine's `--rf-*` tokens when present).
-- Active / inactive: `active_states` picks the player states that count as active
-  (default: playing, paused, buffering, on); all others are inactive.
-  `unavailable` and `unknown` also lock the slider.
-- `max` caps the slider: with `max: 50` a full slider is 50 % volume.
-- Shows the entity's name (or `name`) and, below it, the volume in % (bold while it's being changed).
+[![Open in the Home Assistant Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MatthiasWunsch&repository=ha-volume-slider&category=plugin)
 
-Interaction:
-- Drag or tap anywhere on the card. The fill follows your finger directly and smoothly;
-  only the % value (shown and sent) is rounded to whole numbers.
-- The volume is sent 50 ms after the last change while you drag (fixed), and at once on a tap.
-- The icon (mdi:volume-*) follows the selected value: low, medium, high, off at 0 or when muted.
-  Tap it to mute or unmute, hold it to open the more-info dialog.
-- Haptics (Companion App only): one light tick each time a volume is sent to the player
-  (after the debounce, or at once on a tap). Off when Profile → Vibrate is off.
-- Keyboard: arrow keys, Page Up/Down, Home/End.
+![Volume Slider Card](https://raw.githubusercontent.com/MatthiasWunsch/ha-volume-slider/main/docs/preview.png)
 
-![Preview in Refine Atelier](docs/preview.png)
+## Features
 
-## Configuration
+- **The whole card is the slider.** Drag or tap anywhere. The icon, name and volume sit inside it.
+- **Follows your finger.** The fill moves smoothly while you drag. Only the value that gets sent is rounded.
+- **Gentle on your speakers.** While you drag, the volume is sent 50 ms after the last change. A tap sends it at once.
+- **Volume cap.** With `max: 50`, a full slider means 50 % volume.
+- **Mute on the icon.** Tap the icon to mute or unmute. Hold it to open the more-info dialog.
+- **Fits your theme.** It uses your theme's slider, state and radius colors, so there's nothing to style.
+- **Haptics** in the Companion App: one light tick per volume change sent.
+- **Keyboard:** arrow keys, Page Up/Down, Home/End.
+- **Visual editor:** every option can be set without YAML.
+- Horizontal by default (1 row × 6 columns in a sections view), vertical, or automatic by card shape.
+
+## Installation
+
+### Marketplace (recommended)
+
+1. Click the button above, or open **Marketplace** in Home Assistant and search for **Volume Slider Card**.
+2. Click **Install**. The dashboard resource is added for you.
+3. Reload the browser, or restart the Companion App.
+
+### Manual
+
+1. Download `volume-slider-card.js` from the [latest release](https://github.com/MatthiasWunsch/ha-volume-slider/releases/latest).
+2. Copy it to `/config/www/`.
+3. Add the resource under **Settings → Dashboards → ⋮ → Resources**: URL `/local/volume-slider-card.js`, type **JavaScript module**.
+4. Reload the browser.
+
+## Usage
+
+Edit a dashboard → **Add card** → **Volume Slider**. Or in YAML:
 
 ```yaml
 type: custom:volume-slider-card
 entity: media_player.living_room
-name: Living room        # optional, default: the entity's name
-max: 50                  # optional, 1–100, default 100
-active_states:           # optional, default: playing, paused, buffering, on
-  - playing
-  - paused
-orientation: horizontal  # optional: horizontal | vertical | auto
-color: primary           # optional: theme color name or any CSS color for the active state
 ```
 
-All options are also in the visual editor.
+| Option | Default | Description |
+|---|---|---|
+| `entity` | – | **Required.** A `media_player` entity. |
+| `name` | entity name | Name shown on the card. |
+| `max` | `100` | Volume (1–100) at a full slider. |
+| `active_states` | `playing`, `paused`, `buffering`, `on` | Player states shown as active. |
+| `orientation` | `horizontal` | `horizontal`, `vertical` or `auto`. |
+| `color` | `primary` | Active color: a theme color name or any CSS color. |
 
-The value shown is the player's real volume. If it's above `max` (set elsewhere),
-the slider shows full and the number shows the real value.
+The card always shows the player's real volume. If it is above `max` (set elsewhere), the slider shows full and the number shows the real value. `unavailable` and `unknown` lock the slider.
 
-## Files
-- `www/volume-slider-card.js` – the card (plain web component, no build step)
-- `deploy.sh` – brings the card into the production instance (see below)
-- `scripts/update_resource.py` – used by `deploy.sh` to update the dashboard resource
-- `dev/preview.html` – preview with fake entities, no Home Assistant needed
+## Theming
 
-## Preview
+The card uses your theme's variables, so it needs no setup:
+
+- Active: `--slider-color` (Home Assistant's default is the primary color), or `color`.
+- Inactive: `--state-inactive-color` and `--state-icon-color`.
+- Radius, icon chip and fonts follow the theme's card settings.
+
+## Compatibility
+
+- Home Assistant 2024.11 or later.
+- Any `media_player` that supports `volume_set`. Mute needs `volume_mute`.
+
+## Development
+
+There is no build step. The card is a single plain web component in `dist/volume-slider-card.js`.
+
 ```bash
 python3 -m http.server 8000
-# http://localhost:8000/dev/preview.html   (?theme=atelier or ?theme=atelier-day for Refine Atelier)
+# open http://localhost:8000/dev/preview.html
 ```
-Service calls are logged below the cards.
 
-## Production
+The preview runs the card against fake entities, without Home Assistant, and logs the service calls below the cards.
 
-### One-time setup
-Prerequisite: the **Advanced SSH & Web Terminal** add-on (ships with `git` and `python3`).
+## How this card was made (AI use)
 
-1. **Clone the repo.** If it's private, the instance needs a read-only deploy key
-   (same as for the theme; a second key, since GitHub deploy keys are per repo):
-   ```bash
-   ssh-keygen -t ed25519 -N "" -f /config/.ssh/volume_slider_deploy
-   cat /config/.ssh/volume_slider_deploy.pub
-   ```
-   Add the printed key on GitHub under Repo → Settings → Deploy keys (read-only). Then:
-   ```bash
-   cd /config
-   GIT_SSH_COMMAND="ssh -i /config/.ssh/volume_slider_deploy" git clone git@github.com:MatthiasWunsch/ha-volume-slider.git
-   git -C ha-volume-slider config core.sshCommand "ssh -i /config/.ssh/volume_slider_deploy"
-   ```
-2. **First deployment:** `cd /config/ha-volume-slider && ./deploy.sh`
-   This also adds the dashboard resource `/local/volume-slider-card.js?v=<commit>`
-   (Settings → Dashboards → ⋮ → Resources). No restart needed.
-3. Reload the browser, then add the card: Edit dashboard → Add card → “Volume Slider”.
+<!-- Starting point, rewrite in your own words. -->
 
-### Updates
-```bash
-cd /config/ha-volume-slider && ./deploy.sh
-```
-The script pulls, copies the card to `/config/www/`, and points the resource at the new
-commit (`?v=<commit>`), so browsers fetch the new file. Then reload the browser
-(Companion App: reload frontend).
+This card was built together with an AI coding assistant (Claude by Anthropic). I described the behavior I wanted, the assistant wrote most of the code, and I reviewed it, tested it on my own Home Assistant and phone, and decided what shipped. Every change goes through me before it is released.
 
-If the resource can't be updated automatically (no `python3`, no Supervisor token, or
-dashboards in YAML mode), the script prints the URL to set by hand.
+Contributions are welcome, AI-assisted ones included. If you use AI tools, please make sure you understand and have tested what you submit.
+
+## License
+
+<!-- To be decided: MIT is the common choice for dashboard cards. -->
